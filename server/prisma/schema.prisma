@@ -1,0 +1,168 @@
+// SQLite version for easy testing without PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  password     String
+  businessName String
+  gstNumber    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  
+  invoices           Invoice[]
+  expenses           Expense[]
+  customers          Customer[]
+  factoringRequests  FactoringRequest[]
+  upiTransactions    UPITransaction[]
+  complianceRecords  ComplianceRecord[]
+  ledgerEntries      LedgerEntry[]
+}
+
+model Customer {
+  id        String    @id @default(uuid())
+  userId    String
+  name      String
+  address   String
+  phone     String?
+  email     String?
+  gstNumber String?
+  createdAt DateTime  @default(now())
+  
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoices  Invoice[]
+}
+
+model Invoice {
+  id            String         @id @default(uuid())
+  invoiceNumber String         @unique
+  userId        String
+  customerId    String
+  invoiceDate   DateTime
+  dueDate       DateTime?
+  subtotal      Float
+  cgst          Float
+  sgst          Float
+  igst          Float
+  total         Float
+  status        String         @default("DRAFT")
+  paymentStatus String         @default("UNPAID")
+  paidAmount    Float          @default(0)
+  paidDate      DateTime?
+  paymentMethod String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer          Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lineItems         InvoiceLineItem[]
+  factoringRequests FactoringRequest[]
+  ledgerEntries     LedgerEntry[]
+}
+
+model InvoiceLineItem {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  description String
+  quantity    Float
+  rate        Float
+  gstPercent  Float
+  amount      Float
+  gstAmount   Float
+  
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model Expense {
+  id             String   @id @default(uuid())
+  userId         String
+  vendorName     String
+  category       String
+  amount         Float
+  gstAmount      Float    @default(0)
+  gstApplicable  Boolean  @default(false)
+  expenseDate    DateTime
+  description    String?
+  billImageUrl   String?
+  createdAt      DateTime @default(now())
+  
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ledgerEntries  LedgerEntry[]
+}
+
+model FactoringRequest {
+  id                  String   @id @default(uuid())
+  userId              String
+  invoiceId           String
+  requestedAmount     Float
+  eligibleAmount      Float
+  discountRate        Float
+  disbursementAmount  Float
+  status              String   @default("PENDING")
+  appliedDate         DateTime @default(now())
+  approvedDate        DateTime?
+  disbursedDate       DateTime?
+  repaidDate          DateTime?
+  
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model UPITransaction {
+  id              String   @id @default(uuid())
+  userId          String
+  transactionId   String   @unique
+  amount          Float
+  type            String
+  status          String
+  upiId           String?
+  merchantName    String?
+  description     String?
+  transactionDate DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ComplianceRecord {
+  id                    String   @id @default(uuid())
+  userId                String
+  month                 String
+  year                  Int
+  invoiceTimeliness     Float
+  gstCompliance         Float
+  filingPunctuality     Float
+  invoiceAccuracy       Float
+  overallScore          Float
+  createdAt             DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model LedgerEntry {
+  id              String   @id @default(uuid())
+  userId          String
+  entryDate       DateTime
+  entryType       String
+  accountType     String
+  debitAccount    String
+  creditAccount   String
+  amount          Float
+  description     String
+  referenceType   String?
+  referenceId     String?
+  invoiceId       String?
+  expenseId       String?
+  createdAt       DateTime @default(now())
+  
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  expense Expense? @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+}
